@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>סליל</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#141311">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="סליל">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div id="app">
+    <header class="top">
+      <a class="brand" href="#/">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="16" cy="16" r="3.2" fill="currentColor"/><g fill="currentColor"><circle cx="16" cy="8.5" r="2.6"/><circle cx="22.5" cy="19.8" r="2.6"/><circle cx="9.5" cy="19.8" r="2.6"/></g></svg>
+        <span>סליל</span>
+      </a>
+      <div class="top-mid" id="topMid"></div>
+      <div class="top-actions" id="topActions"></div>
+    </header>
+    <nav class="tabs" id="tabs" hidden>
+      <a href="#/" data-tab="library">כל השירים</a>
+      <a href="#/folders" data-tab="folders">תיקיות</a>
+      <a href="#/playlists" data-tab="playlists">פלייליסטים</a>
+      <a href="#/links" data-tab="links">קישורים</a>
+    </nav>
+    <main id="view"></main>
+  </div>
+
+  <!-- נגן מוקטן -->
+  <div class="mini" id="mini" hidden>
+    <div class="mini-progress"><i id="miniBar"></i></div>
+    <button class="mini-open" id="miniOpen" aria-label="פתיחת הנגן">
+      <span class="art sm" id="miniArt"></span>
+      <span class="mini-meta"><b id="miniTitle"></b><small id="miniSub"></small></span>
+    </button>
+    <span class="mini-rate" id="miniRate"></span>
+    <button class="icon-btn" id="miniPrev" aria-label="הקודם"><svg viewBox="0 0 24 24"><path d="M18 6v12l-8.5-6L18 6zM6 6h2v12H6z"/></svg></button>
+    <button class="icon-btn play" id="miniPlay" aria-label="נגן"><svg viewBox="0 0 24 24" class="i-play"><path d="M8 5v14l11-7z"/></svg><svg viewBox="0 0 24 24" class="i-pause"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg></button>
+    <button class="icon-btn" id="miniNext" aria-label="הבא"><svg viewBox="0 0 24 24"><path d="M6 6v12l8.5-6L6 6zm10 0h2v12h-2z"/></svg></button>
+  </div>
+
+  <!-- הדק: הנגן המלא -->
+  <section class="deck" id="deck" aria-hidden="true">
+    <div class="deck-inner">
+      <div class="deck-head">
+        <button class="icon-btn" id="deckClose" aria-label="סגירה"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <span class="deck-from" id="deckFrom"></span>
+        <button class="icon-btn" id="deckMenu" aria-label="אפשרויות"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+      </div>
+
+      <div class="cassette" id="cassette">
+        <svg viewBox="0 0 360 170" class="tape-svg" aria-hidden="true">
+          <defs>
+            <radialGradient id="tapeGrad" cx="50%" cy="50%" r="50%">
+              <stop offset="55%" stop-color="#3a2a1d"/><stop offset="100%" stop-color="#22180f"/>
+            </radialGradient>
+          </defs>
+          <rect x="4" y="4" width="352" height="162" rx="18" class="shell"/>
+          <rect x="34" y="22" width="292" height="104" rx="10" class="window"/>
+          <path id="tapePath" class="tape-line" d=""/>
+          <circle id="spoolL" cx="110" cy="74" r="40" fill="url(#tapeGrad)"/>
+          <circle id="spoolR" cx="250" cy="74" r="40" fill="url(#tapeGrad)"/>
+          <g id="hubL" transform="translate(110 74)"><circle r="17" class="hub"/><g class="teeth"><rect x="-2.5" y="-17" width="5" height="8" rx="1.5"/><rect x="-2.5" y="9" width="5" height="8" rx="1.5"/><rect x="-17" y="-2.5" width="8" height="5" rx="1.5"/><rect x="9" y="-2.5" width="8" height="5" rx="1.5"/></g><circle r="5" class="hub-core"/></g>
+          <g id="hubR" transform="translate(250 74)"><circle r="17" class="hub"/><g class="teeth"><rect x="-2.5" y="-17" width="5" height="8" rx="1.5"/><rect x="-2.5" y="9" width="5" height="8" rx="1.5"/><rect x="-17" y="-2.5" width="8" height="5" rx="1.5"/><rect x="9" y="-2.5" width="8" height="5" rx="1.5"/></g><circle r="5" class="hub-core"/></g>
+          <path d="M120 166 L136 140 H224 L240 166" class="bottom"/>
+        </svg>
+        <div class="cassette-label"><span id="deckTitle"></span><small id="deckArtist"></small></div>
+      </div>
+
+      <div class="scrub" id="scrub">
+        <canvas id="wave"></canvas>
+        <div class="loop-band" id="loopBand" hidden></div>
+        <div class="scrub-times"><span id="tNow">0:00</span><span id="tLeft">0:00</span></div>
+      </div>
+
+      <div class="transport">
+        <button class="icon-btn" id="btnRepeat" aria-label="חזרה" title="חזרה"><svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg><em id="repeatOne">1</em></button>
+        <button class="icon-btn lg" id="btnPrev" aria-label="הקודם"><svg viewBox="0 0 24 24"><path d="M18 6v12l-8.5-6L18 6zM6 6h2v12H6z"/></svg></button>
+        <button class="play-big" id="btnPlay" aria-label="נגן"><svg viewBox="0 0 24 24" class="i-play"><path d="M8 5v14l11-7z"/></svg><svg viewBox="0 0 24 24" class="i-pause"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg><span class="spinner"></span></button>
+        <button class="icon-btn lg" id="btnNext" aria-label="הבא"><svg viewBox="0 0 24 24"><path d="M6 6v12l8.5-6L6 6zm10 0h2v12h-2z"/></svg></button>
+        <button class="icon-btn" id="btnLoop" aria-label="לולאה" title="לולאת A–B"><span class="ab" id="abLabel">A–B</span></button>
+      </div>
+
+      <div class="controls">
+        <div class="mode-row">
+          <div class="seg" id="modeSeg" role="radiogroup" aria-label="מצב">
+            <button data-mode="tape" role="radio">טייפ<small>מהירות וטון יחד</small></button>
+            <button data-mode="free" role="radio">סטרץ׳<small>כל אחד לחוד</small></button>
+          </div>
+          <button class="chip ghost" id="btnReset">איפוס</button>
+        </div>
+
+        <div class="ruler-block">
+          <div class="ruler-head"><label>מהירות</label><output id="speedOut">1.00×</output><span class="sub" id="bpmOut"></span></div>
+          <div class="ruler" id="speedRuler"></div>
+          <div class="chips" id="speedChips"></div>
+        </div>
+
+        <div class="ruler-block" id="pitchBlock">
+          <div class="ruler-head"><label>טון</label><output id="pitchOut">0</output><span class="sub" id="pitchSub"></span></div>
+          <div class="ruler" id="pitchRuler"></div>
+        </div>
+
+        <div class="knob-row">
+          <label class="slider"><span>הד</span><input type="range" id="reverb" min="0" max="100" value="0"><output id="reverbOut">0%</output></label>
+          <label class="switch"><input type="checkbox" id="brake"><i></i><span>עצירת טייפ</span></label>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="modalRoot"></div>
+  <div class="toasts" id="toasts"></div>
+  <div class="drop-hint" id="dropHint"><div>שחררו כאן כדי להעלות</div></div>
+  <input type="file" id="filePick" accept="audio/*,.mp3,.wav,.m4a,.aac,.flac,.ogg,.aif,.aiff" multiple hidden>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
