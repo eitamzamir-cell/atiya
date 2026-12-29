@@ -28,6 +28,9 @@ upload1/
 ├── package.json
 └── netlify.toml
 ```
+`reel/` בשורש המאגר היא **אפליקציה נפרדת** (סליל, נגן מוזיקה) שאינה קשורה לחנות ונפרסת כאתר נטליפיי משלה
+(Base directory = `reel`). פרטים ב-`reel/README.md`. אל תערבב בינה לבין `upload1/`.
+
 `upload2/` בשורש המאגר היא שארית מיותרת. היא מחוץ לתיקיית הפרסום ואינה משפיעה. אל תשקיע בה.
 
 הגדרות הבנייה בנטליפיי: Base directory = `upload1`, Build command = `npm install`,
