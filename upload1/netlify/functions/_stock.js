@@ -136,6 +136,27 @@ async function deleteSale(sid) {
   }
 }
 
+/** עדכון רישום קיים — שומר על ה-sid ומסמן מתי נערך */
+async function updateSale(sid, patch) {
+  try {
+    const st = await store();
+    const list = await sales();
+    const i = list.findIndex(x => x.sid === sid);
+    if (i < 0) return { ok: false, reason: 'not_found' };
+    const next = Object.assign({}, list[i], patch, {
+      sid,
+      manual: list[i].manual,
+      edited: new Date().toISOString(),
+    });
+    list[i] = next;
+    await st.setJSON(SALES_KEY, list);
+    return { ok: true, sale: next };
+  } catch (e) {
+    if (!LAST_ERROR) LAST_ERROR = (e && e.message) || String(e);
+    return { ok: false, reason: 'storage' };
+  }
+}
+
 /** סיכום: כמה יחידות והכנסה, בסך הכול ולפי פריט */
 async function salesSummary() {
   const list = await sales();
@@ -153,14 +174,19 @@ async function salesSummary() {
       perItem[it.id].revenue += line;
     }
   }
-  const recent = list.slice(-25).reverse().map(s => ({
-    sid: s.sid, manual: !!s.manual,
-    orderId: s.orderId, at: s.at, total: s.total,
-    delivery: s.delivery, customer: s.customer,
+  // כל ההיסטוריה, מהחדש לישן. raw = הפריטים הגולמיים, לעריכה בדפדפן.
+  const recent = list.slice().reverse().map(s => ({
+    sid: s.sid, manual: !!s.manual, edited: s.edited || null,
+    orderId: s.orderId, at: s.at,
+    subtotal: s.subtotal, shipping: s.shipping, total: s.total,
+    listTotal: s.listTotal || null, discount: s.discount || 0,
+    discountPct: s.discountPct || 0, code: s.code || '', influencer: s.influencer || '',
+    delivery: s.delivery, customer: s.customer, note: s.note || '',
+    raw: (s.items || []).map(i => ({ id: i.id, qty: i.qty, price: i.price })),
     items: (s.items || []).map(i => `${i.name} × ${i.qty}`).join(', '),
   }));
   return { orders: list.length, units, revenue, shipping, perItem, recent };
 }
 
 module.exports = { catalog, levels, save, reserve, release, lastError,
-                   sales, recordSale, deleteSale, salesSummary };
+                   sales, recordSale, deleteSale, updateSale, salesSummary };

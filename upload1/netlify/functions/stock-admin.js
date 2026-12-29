@@ -8,7 +8,7 @@
  * בלי משתנה כזה — הפונקציה מסרבת לכל בקשה (fail closed).
  */
 const { catalog, levels, save, lastError, salesSummary,
-        recordSale, deleteSale, reserve } = require('./_stock');
+        recordSale, deleteSale, updateSale, reserve } = require('./_stock');
 
 const json = (code, body) => ({
   statusCode: code,
@@ -51,21 +51,21 @@ exports.handler = async (event) => {
     });
   }
 
-  /* ── רישום מכירה ידנית (מכירות עבר, וואטסאפ, שוק) ── */
-  if (event.httpMethod === 'POST' && body.op === 'addSale') {
-    const src = body.sale || {};
+  /* ── בניית רישום מכירה מתוך קלט הדפדפן, עם אימות מלא ──
+     מוחזר {err} כשיש בעיה, או {sale} כשהכול תקין. */
+  function buildSale(src) {
     const rows = Array.isArray(src.items) ? src.items : [];
-    if (!rows.length) return json(400, { error: 'no_items' });
+    if (!rows.length) return { err: json(400, { error: 'no_items' }) };
 
     const items = [];
     let subtotal = 0;
     for (const r of rows) {
       const p = catalog[r && r.id];
       const qty = Math.floor(Number(r && r.qty));
-      if (!p) return json(400, { error: 'unknown_item', id: r && r.id });
-      if (!Number.isFinite(qty) || qty < 1 || qty > 999) return json(400, { error: 'bad_qty' });
+      if (!p) return { err: json(400, { error: 'unknown_item', id: r && r.id }) };
+      if (!Number.isFinite(qty) || qty < 1 || qty > 999) return { err: json(400, { error: 'bad_qty' }) };
       const price = Number.isFinite(Number(r.price)) && Number(r.price) >= 0
-        ? Number(r.price) : (p.price || 0);     // אפשר לדרוס מחיר — הנחה, מכירת שוק
+        ? Number(r.price) : (p.price || 0);     // אפשר לדרוס מחיר — הנחה, מכירת שוק, מחיר ישן
       subtotal += price * qty;
       items.push({ id: r.id, name: p.name, qty, price });
     }
@@ -77,21 +77,43 @@ exports.handler = async (event) => {
     let at = new Date().toISOString();
     if (src.at) { const d = new Date(src.at); if (!isNaN(d)) at = d.toISOString(); }
 
-    const sale = {
-      manual: true,
+    return { sale: {
       orderId: (src.orderId || 'ידני').slice(0, 24),
       at, items, subtotal, shipping, total,
       delivery: (src.delivery || 'לא צוין').slice(0, 40),
       customer: (src.customer || '').slice(0, 40),
       note: (src.note || '').slice(0, 120),
-    };
+    } };
+  }
+
+  /* ── רישום מכירה ידנית (מכירות עבר, וואטסאפ, שוק) ── */
+  if (event.httpMethod === 'POST' && body.op === 'addSale') {
+    const src = body.sale || {};
+    const built = buildSale(src);
+    if (built.err) return built.err;
+    const sale = Object.assign({ manual: true }, built.sale);
 
     const saved = await recordSale(sale);
     let stock = null;
-    if (src.reduceStock) stock = await reserve(items.map(i => ({ id: i.id, qty: i.qty })));
+    if (src.reduceStock) stock = await reserve(sale.items.map(i => ({ id: i.id, qty: i.qty })));
 
     return json(200, { ok: true, persisted: saved, sale, stock,
                        diag: saved ? null : { error: lastError() } });
+  }
+
+  /* ── עריכת רישום קיים — כל רישום, גם כזה שהגיע מהאתר ── */
+  if (event.httpMethod === 'POST' && body.op === 'updateSale') {
+    if (!body.sid) return json(400, { error: 'no_sid' });
+    const built = buildSale(body.sale || {});
+    if (built.err) return built.err;
+    // שדות שהדפדפן לא שולח בעריכה — משאירים כמו שהיו במקום לדרוס אותם.
+    // בלי זה, עריכת הזמנה שהגיעה מהאתר הייתה מוחקת את מספר ההזמנה.
+    const patch = built.sale;
+    const src = body.sale || {};
+    if (!src.orderId) delete patch.orderId;
+    if (!src.note)    delete patch.note;
+    const r = await updateSale(String(body.sid), patch);
+    return json(r.ok ? 200 : 400, r);
   }
 
   /* ── מחיקת רישום ── */

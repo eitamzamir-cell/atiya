@@ -70,6 +70,20 @@
   .mline{display:flex;gap:.5rem;align-items:center;margin-bottom:.5rem}
   .mline select{flex:1;min-width:0}
   .mline input{width:70px}
+  .mline .mPrice{width:78px}
+  .filters{display:flex;gap:.6rem;align-items:flex-end;flex-wrap:wrap;margin:.9rem 0 .6rem}
+  .filters label{display:flex;flex-direction:column;gap:.2rem;font-size:.82rem;color:var(--dim)}
+  .filters .field{width:auto}
+  .filters .grow{flex:1;min-width:150px}
+  .filters .grow .field{width:100%}
+  .edt{background:none;border:none;color:var(--dim);cursor:pointer;font-size:.95rem;line-height:1;padding:0 .25rem}
+  .edt:hover{color:var(--forest)}
+  .acts{white-space:nowrap}
+  .when{white-space:nowrap}
+  .when .t{display:block;font-size:.76rem;color:var(--dim)}
+  tr.editing{background:#f3efe4}
+  .chip.code{color:#8a2f2f;border-color:#d9c4c4}
+  .chip{display:inline-block;font-size:.7rem;color:var(--dim);border:1px solid var(--line);border-radius:2px;padding:0 .25rem;margin-inline-start:.35rem}
   .mrow{display:flex;gap:.8rem;margin:.7rem 0}
   .mrow label{flex:1;display:flex;flex-direction:column;gap:.2rem;font-size:.82rem;color:var(--dim)}
   .field.small{padding:.45rem .55rem;font-size:.93rem;text-align:right}
@@ -100,7 +114,9 @@
   .hide{display:none!important}
   @media(max-width:620px){
     th:nth-child(5),td:nth-child(5),th:nth-child(7),td:nth-child(7){display:none}
-    #recentTbl th:nth-child(2),#recentTbl td:nth-child(2),#recentTbl th:nth-child(4),#recentTbl td:nth-child(4){display:none}
+    /* בנייד מסתירים מספר הזמנה ומסירה — התאריך וכפתורי העריכה נשארים תמיד */
+    #recentTbl th:nth-child(2),#recentTbl td:nth-child(2),#recentTbl th:nth-child(5),#recentTbl td:nth-child(5){display:none}
+    #recentTbl th:nth-child(7),#recentTbl td:nth-child(7){display:table-cell}
     .mrow{flex-direction:column;gap:.5rem}
     body{padding:1rem .6rem 4rem} h1{font-size:1.5rem}
   }
@@ -140,7 +156,7 @@
     <div class="manual">
       <button class="btn btn-ghost" id="manualToggle">+ רישום מכירה ידנית</button>
       <div id="manualForm" class="hide">
-        <p class="note">למכירות שלא עברו באתר — וואטסאפ, שוק, או מכירות עבר.</p>
+        <p class="note" id="mFormTitle">למכירות שלא עברו באתר — וואטסאפ, שוק, או מכירות עבר.</p>
         <div id="mLines"></div>
         <button class="btn btn-ghost small" id="mAddLine">+ פריט נוסף</button>
         <div class="mrow">
@@ -156,7 +172,7 @@
           </label>
           <label>דמי משלוח<input class="field small" id="mShipping" type="number" min="0" value="0"></label>
         </div>
-        <label class="mcheck"><input type="checkbox" id="mReduce" checked>
+        <label class="mcheck" id="mReduceWrap"><input type="checkbox" id="mReduce" checked>
           <span>להוריד גם מהמלאי <em>(כבו אם כבר עדכנתם את המלאי ידנית)</em></span></label>
         <div class="mfoot">
           <span id="mTotal" class="mtotal"></span>
@@ -168,8 +184,17 @@
         <p class="msg err hide" id="mMsg"></p>
       </div>
     </div>
+    <div class="filters">
+      <label>מתאריך<input class="field small" id="fFrom" type="date"></label>
+      <label>עד תאריך<input class="field small" id="fTo" type="date"></label>
+      <label class="grow">חיפוש<input class="field small" id="fText" placeholder="לקוחה, פריט, מספר הזמנה"></label>
+      <button class="btn btn-ghost small" id="fClear">הצג הכול</button>
+      <button class="btn btn-ghost small" id="fCsv">ייצוא לאקסל</button>
+    </div>
+    <p class="note" id="fSummary"></p>
+    <p class="note" id="fCodes"></p>
     <table id="recentTbl">
-      <thead><tr><th>הזמנה</th><th>מתי</th><th>לקוחה</th><th>פריטים</th><th>מסירה</th><th>סכום</th><th></th></tr></thead>
+      <thead><tr><th>תאריך</th><th>הזמנה</th><th>לקוחה</th><th>פריטים</th><th>מסירה</th><th>סכום</th><th></th></tr></thead>
       <tbody id="recent"></tbody>
     </table>
   </div>
@@ -187,7 +212,7 @@
 (function(){
   var API = '/.netlify/functions/stock-admin';
   var $ = function(s){ return document.querySelector(s); };
-  var KEY = '', DATA = [], ORIG = {}, SALES = null;
+  var KEY = '', DATA = [], ORIG = {}, SALES = null, EDIT = null, EDIT_AT = null, SHOWN = [];
 
   function money(n){ return n.toLocaleString('he-IL') + ' ₪'; }
   function stash(k){ try{ sessionStorage.setItem('atya-key', k); }catch(e){} }
@@ -278,26 +303,33 @@
   }
 
   /* ── רישום מכירה ידנית ── */
-  function mOptions(){
+  function mOptions(sel){
     return DATA.map(function(p){
-      return '<option value="'+p.id+'" data-price="'+(p.price||0)+'">'+p.name+
+      return '<option value="'+p.id+'" data-price="'+(p.price||0)+'"'+
+             (sel===p.id?' selected':'')+'>'+p.name+
              (p.price!=null?' — '+money(p.price):'')+'</option>';
     }).join('');
   }
-  function mAddLine(){
+  function mAddLine(id, qty, price){
     var d = document.createElement('div');
     d.className = 'mline';
-    d.innerHTML = '<select class="field small mItem">'+mOptions()+'</select>'+
-                  '<input class="field small mQty" type="number" min="1" value="1">'+
+    d.innerHTML = '<select class="field small mItem">'+mOptions(id)+'</select>'+
+                  '<input class="field small mQty" type="number" min="1" value="'+(qty||1)+'" title="כמות">'+
+                  '<input class="field small mPrice" type="number" min="0" step="1" title="מחיר ליחידה — אפשר לשנות למחיר שבאמת נגבה">'+
                   '<button class="rm" title="הסרה">&times;</button>';
     $('#mLines').appendChild(d);
+    var sel = d.querySelector('.mItem');
+    d.querySelector('.mPrice').value =
+      (price !== undefined && price !== null && price !== '') ? price
+      : (+sel.selectedOptions[0].dataset.price || 0);
     mTotal();
   }
   function mLines(){
     return [].map.call(document.querySelectorAll('#mLines .mline'), function(l){
       var sel = l.querySelector('.mItem');
+      var pv  = parseFloat(l.querySelector('.mPrice').value);
       return { id: sel.value,
-               price: +sel.selectedOptions[0].dataset.price || 0,
+               price: isFinite(pv) && pv >= 0 ? pv : (+sel.selectedOptions[0].dataset.price || 0),
                qty: Math.max(1, parseInt(l.querySelector('.mQty').value,10) || 1) };
     });
   }
@@ -315,11 +347,56 @@
       mAddLine();
     }
   }
+
+  /* ── עריכת רישום קיים ── */
+  function mReset(){
+    EDIT = null; EDIT_AT = null;
+    $('#mLines').innerHTML = ''; $('#mCustomer').value = ''; $('#mShipping').value = '0';
+    $('#mReduce').checked = true;
+    $('#mReduceWrap').classList.remove('hide');
+    $('#mSave').textContent = 'רישום';
+    $('#mFormTitle').textContent = 'למכירות שלא עברו באתר — וואטסאפ, שוק, או מכירות עבר.';
+    [].forEach.call(document.querySelectorAll('#recent tr.editing'),
+      function(t){ t.classList.remove('editing'); });
+  }
+  function mEdit(sid){
+    var r = (SALES && SALES.recent || []).filter(function(x){ return x.sid === sid; })[0];
+    if (!r) return;
+    mReset();
+    EDIT = sid; EDIT_AT = r.at || null;
+    $('#mLines').innerHTML = '';
+    (r.raw && r.raw.length ? r.raw : [{}]).forEach(function(it){
+      mAddLine(it.id, it.qty, it.price);
+    });
+    $('#mCustomer').value = r.customer || '';
+    $('#mShipping').value = r.shipping || 0;
+    $('#mDate').value = r.at ? new Date(r.at).toISOString().slice(0,10) : '';
+    var sel = $('#mDelivery');
+    var found = [].some.call(sel.options, function(o){
+      if (o.value === r.delivery) { sel.value = r.delivery; return true; } return false; });
+    if (!found && r.delivery) { var o=document.createElement('option'); o.textContent=r.delivery; sel.appendChild(o); sel.value=r.delivery; }
+    $('#mReduceWrap').classList.add('hide');     // בעריכה לא נוגעים במלאי
+    $('#mSave').textContent = 'עדכון הרישום';
+    $('#mFormTitle').textContent = 'עריכת רישום ' + (r.orderId || '') + ' — המלאי לא ישתנה.';
+    mOpen(true); mTotal();
+    var tr = document.querySelector('#recent tr[data-sid="'+sid+'"]');
+    if (tr) tr.classList.add('editing');
+    $('#manualToggle').scrollIntoView({behavior:'smooth', block:'center'});
+  }
   document.addEventListener('input', function(e){
     if (e.target.closest && (e.target.closest('#mLines') || e.target.id === 'mShipping')) mTotal();
+    if (e.target.id === 'fFrom' || e.target.id === 'fTo' || e.target.id === 'fText') renderRows();
   });
   document.addEventListener('change', function(e){
-    if (e.target.closest && e.target.closest('#mLines')) mTotal();
+    if (e.target.closest && e.target.closest('#mLines')) {
+      // החלפת דגם מושכת את המחיר הנוכחי שלו
+      if (e.target.classList.contains('mItem')) {
+        var line = e.target.closest('.mline');
+        line.querySelector('.mPrice').value = +e.target.selectedOptions[0].dataset.price || 0;
+      }
+      mTotal();
+    }
+    if (e.target.id === 'fFrom' || e.target.id === 'fTo') renderRows();
   });
 
   function renderSales(){
@@ -335,15 +412,103 @@
     $('#salesNote').textContent = s.orders
       ? 'נספר מרגע המעבר לתשלום. הזמנה שננטשה בדף האשראי נספרת גם היא — הסכום המחייב הוא זה שבפאנל של Hyp.'
       : 'עדיין אין מכירות מתועדות. הספירה מתחילה מההזמנה הבאה.';
-    $('#recent').innerHTML = (s.recent || []).length
-      ? s.recent.map(function(r){
-          var d = r.at ? new Date(r.at).toLocaleString('he-IL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
-          return '<tr><td>' + (r.orderId||'—') + '</td><td>' + d + '</td><td>' + (r.customer||'—') +
-                 '</td><td>' + (r.items||'—') + '</td><td>' + (r.delivery||'—') +
-                 '</td><td class="num">' + money(r.total||0) + '</td>' +
-                 '<td>' + (r.manual ? '<button class="del" data-sid="'+r.sid+'" title="מחיקת רישום">&times;</button>' : '') + '</td></tr>';
+    renderRows();
+  }
+
+  function dayKey(iso){ return iso ? new Date(iso).toISOString().slice(0,10) : ''; }
+  function fmtDate(iso){
+    if (!iso) return '—';
+    var d = new Date(iso);
+    if (isNaN(d)) return '—';
+    return d.toLocaleDateString('he-IL',{day:'2-digit',month:'2-digit',year:'numeric'});
+  }
+  function fmtTime(iso){
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d)) return '';
+    return d.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});
+  }
+  function esc(t){ return String(t==null?'':t).replace(/[&<>"]/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
+  /** מסנן את רשימת המכירות לפי התאריכים ותיבת החיפוש */
+  function filtered(){
+    var all  = (SALES && SALES.recent) || [];
+    var from = $('#fFrom').value, to = $('#fTo').value;
+    var q    = ($('#fText').value || '').trim().toLowerCase();
+    return all.filter(function(r){
+      var k = dayKey(r.at);
+      if (from && (!k || k < from)) return false;
+      if (to   && (!k || k > to))   return false;
+      if (q) {
+        var hay = [r.orderId, r.customer, r.items, r.delivery, r.note].join(' ').toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderRows(){
+    var rows = filtered();
+    SHOWN = rows;
+    var all = (SALES && SALES.recent) || [];
+    var sum = rows.reduce(function(a,r){ return a + (Number(r.total)||0); }, 0);
+    var units = rows.reduce(function(a,r){
+      return a + (r.raw||[]).reduce(function(b,i){ return b + (Number(i.qty)||0); }, 0); }, 0);
+    var byCode = {};
+    rows.forEach(function(r){ if (r.code) { byCode[r.code] = byCode[r.code] || {n:0,s:0};
+      byCode[r.code].n++; byCode[r.code].s += Number(r.total)||0; } });
+    var codeTxt = Object.keys(byCode).map(function(c){
+      return c + ': ' + byCode[c].n + ' הזמנות · ' + money(byCode[c].s); }).join('  ·  ');
+    $('#fCodes').textContent = codeTxt ? 'קודי הנחה — ' + codeTxt : '';
+    $('#fSummary').textContent = rows.length === all.length
+      ? 'מוצגות כל ' + all.length + ' ההזמנות · ' + units + ' יחידות · ' + money(sum)
+      : 'מוצגות ' + rows.length + ' מתוך ' + all.length + ' הזמנות · ' + units + ' יחידות · ' + money(sum);
+
+    $('#recent').innerHTML = rows.length
+      ? rows.map(function(r){
+          return '<tr data-sid="'+esc(r.sid)+'">' +
+            '<td class="when">' + fmtDate(r.at) +
+              '<span class="t">' + fmtTime(r.at) + '</span></td>' +
+            '<td>' + esc(r.orderId||'—') +
+              (r.code ? '<span class="chip code" title="' + esc(r.influencer||'') + '">' + esc(r.code) + '</span>' : '') +
+              (r.discount ? '<span class="chip" title="הנחה">' + esc(r.discountPct||'') + '%-</span>' : '') +
+              (r.edited ? '<span class="chip" title="נערך ' + esc(fmtDate(r.edited)) + '">נערך</span>' : '') + '</td>' +
+            '<td>' + esc(r.customer||'—') + '</td>' +
+            '<td>' + esc(r.items||'—') + '</td>' +
+            '<td>' + esc(r.delivery||'—') + '</td>' +
+            '<td class="num">' + money(r.total||0) + '</td>' +
+            '<td class="acts">' +
+              '<button class="edt" data-edit="'+esc(r.sid)+'" title="עריכת הרישום">✎</button>' +
+              '<button class="del" data-sid="'+esc(r.sid)+'" title="מחיקת הרישום">&times;</button>' +
+            '</td></tr>';
         }).join('')
-      : '<tr><td colspan="7" style="color:var(--dim)">אין עדיין הזמנות</td></tr>';
+      : '<tr><td colspan="7" style="color:var(--dim)">' +
+        (all.length ? 'אין הזמנות בטווח שנבחר' : 'אין עדיין הזמנות') + '</td></tr>';
+  }
+
+  /** ייצוא מה שמוצג כרגע לקובץ CSV שנפתח באקסל בעברית */
+  function exportCsv(){
+    var rows = SHOWN || [];
+    if (!rows.length) return;
+    var head = ['תאריך','שעה','מספר הזמנה','לקוחה','פריטים','מסירה','דמי משלוח',
+                'לפני הנחה','הנחה','% הנחה','קוד','משפיענית','סה"כ','נערך'];
+    var q = function(v){ return '"' + String(v==null?'':v).replace(/"/g,'""') + '"'; };
+    var lines = [head.map(q).join(',')];
+    rows.forEach(function(r){
+      lines.push([ fmtDate(r.at), fmtTime(r.at), r.orderId||'', r.customer||'',
+                   r.items||'', r.delivery||'', r.shipping||0,
+                   r.listTotal||'', r.discount||0, r.discountPct||0, r.code||'', r.influencer||'',
+                   r.total||0, r.edited ? fmtDate(r.edited) : '' ].map(q).join(','));
+    });
+    var total = rows.reduce(function(a,r){ return a + (Number(r.total)||0); }, 0);
+    lines.push(['','','','','','','','','','','','','סה"כ ' + total, ''].map(q).join(','));
+    var blob = new Blob(['\ufeff' + lines.join('\r\n')], {type:'text/csv;charset=utf-8;'});
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'עטיה-מכירות-' + new Date().toISOString().slice(0,10) + '.csv';
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 0);
   }
 
   function stat(k,v){ return '<div class="stat"><div class="k">'+k+'</div><div class="v">'+v+'</div></div>'; }
@@ -359,7 +524,10 @@
 
     if (e.target.id === 'manualToggle'){ mOpen($('#manualForm').classList.contains('hide')); return; }
     if (e.target.id === 'mAddLine'){ mAddLine(); return; }
-    if (e.target.id === 'mCancel'){ $('#mLines').innerHTML=''; mOpen(false); return; }
+    if (e.target.id === 'mCancel'){ mReset(); mOpen(false); return; }
+    if (e.target.id === 'fClear'){ $('#fFrom').value=''; $('#fTo').value=''; $('#fText').value=''; renderRows(); return; }
+    if (e.target.id === 'fCsv'){ exportCsv(); return; }
+    if (e.target.classList.contains('edt')){ mEdit(e.target.dataset.edit); return; }
     if (e.target.classList.contains('rm')){
       var all = document.querySelectorAll('#mLines .mline');
       if (all.length > 1) e.target.parentNode.remove(); 
@@ -368,27 +536,39 @@
     if (e.target.id === 'mSave'){
       var lines = mLines();
       if (!lines.length) return;
+      var editing = EDIT;
+      var sale = {
+        items: lines, shipping: parseFloat($('#mShipping').value) || 0,
+        customer: $('#mCustomer').value, delivery: $('#mDelivery').value,
+        at: $('#mDate').value ? new Date($('#mDate').value).toISOString() : null,
+      };
+      // בעריכה, אם היום לא שונה — משאירים את חותמת הזמן המקורית במקום לאפס ל-00:00
+      if (editing && EDIT_AT && $('#mDate').value === new Date(EDIT_AT).toISOString().slice(0,10)) {
+        sale.at = EDIT_AT;
+      }
+      if (!editing) sale.reduceStock = $('#mReduce').checked;
+      var payload = editing
+        ? { key: KEY, op: 'updateSale', sid: editing, sale: sale }
+        : { key: KEY, op: 'addSale', sale: sale };
       e.target.disabled = true; $('#mMsg').classList.add('hide');
       fetch(API, { method:'POST', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({ key: KEY, op: 'addSale', sale: {
-          items: lines, shipping: parseFloat($('#mShipping').value) || 0,
-          customer: $('#mCustomer').value, delivery: $('#mDelivery').value,
-          at: $('#mDate').value ? new Date($('#mDate').value).toISOString() : null,
-          reduceStock: $('#mReduce').checked,
-        }}) })
+                   body: JSON.stringify(payload) })
         .then(function(r){ return r.json(); })
         .then(function(d){
           if (!d.ok) throw 0;
-          $('#mLines').innerHTML=''; $('#mCustomer').value=''; $('#mShipping').value='0';
-          mOpen(false);
+          mReset(); mOpen(false);
           return load(KEY).then(function(x){ if (x.products){ SALES=x.sales; render(x.products); renderSales(); } });
         })
-        .catch(function(){ $('#mMsg').textContent='הרישום נכשל'; $('#mMsg').classList.remove('hide'); })
+        .catch(function(){
+          $('#mMsg').textContent = editing ? 'העדכון נכשל' : 'הרישום נכשל';
+          $('#mMsg').classList.remove('hide');
+        })
         .finally(function(){ e.target.disabled = false; });
       return;
     }
     if (e.target.classList.contains('del')){
-      if (!confirm('למחוק את הרישום? המלאי לא יושפע.')) return;
+      if (!confirm('למחוק את הרישום לצמיתות? המלאי לא יושפע, ואי אפשר לשחזר.')) return;
+      if (EDIT === e.target.dataset.sid) { mReset(); mOpen(false); }
       fetch(API, { method:'POST', headers:{'Content-Type':'application/json'},
                    body: JSON.stringify({ key: KEY, op:'deleteSale', sid: e.target.dataset.sid }) })
         .then(function(){ return load(KEY); })

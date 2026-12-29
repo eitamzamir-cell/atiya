@@ -557,7 +557,7 @@
 
     /* ─── NAV ─── */
     body > nav {
-      position: fixed; top: 0; inset-inline: 0; z-index: 100;
+      position: fixed; top: var(--sale-h, 0px); inset-inline: 0; z-index: 100;
       height: 72px;
       display: flex; align-items: center;
       padding: 0 3rem;
@@ -1774,9 +1774,69 @@
     .pm-thumbs:empty { display: none; }
 
     .product-img .shot-x { display: none; }
-  </style>
+  
+  /* ═══ סייל ═══ */
+  :root { --sale-h: 0px; }
+  html.sale-on, html.sale-soon { --sale-h: 42px; }
+  html.sale-on body, html.sale-soon body { padding-top: var(--sale-h); }
+  .sale-bar{
+    position: fixed; top: 0; inset-inline: 0; z-index: 140;
+    height: var(--sale-h); display: none;
+    align-items: center; justify-content: center; gap: .9rem;
+    background: #3a2c1b; color: #f4efe4;
+    font-size: .88rem; letter-spacing: .04em; padding: 0 .9rem; text-align: center;
+  }
+  html.sale-on .sale-bar, html.sale-soon .sale-bar{ display: flex; }
+  /* באנר מקדים — בהיר ומצפה, להבדיל מהכהה של הסייל עצמו */
+  html.sale-soon .sale-bar{
+    background: var(--cream-dk); color: var(--forest);
+    border-bottom: 1px solid rgba(58,44,27,.16);
+  }
+  html.sale-soon .sale-bar .cd{ opacity: .72; }
+  .sale-bar .dot{ opacity: .45; }
+  @media(max-width:620px){ .sale-bar .dot{ display: none; } }
+  .sale-bar b{ font-weight: 600; }
+  .sale-bar .cd{ font-variant-numeric: tabular-nums; opacity: .85; font-size: .82rem; }
+  @media(max-width:620px){
+    html.sale-on, html.sale-soon { --sale-h: 54px; }
+    .sale-bar{ flex-direction: column; gap: .05rem; justify-content: center; line-height: 1.25; }
+    .sale-bar .cd{ font-size: .75rem; }
+  }
+  .price-was{
+    font-size: .88rem; color: var(--ink-dim); text-decoration: line-through;
+    margin-inline-end: .4rem; text-decoration-thickness: 1px;
+  }
+  .product-price.now{ color: #8a2f2f; }
+  .sale-flag{
+    position: absolute; top: .6rem; inset-inline-start: .6rem; z-index: 2;
+    background: #8a2f2f; color: #fff; font-size: .68rem; letter-spacing: .08em;
+    padding: .18rem .45rem; border-radius: 2px;
+  }
+  .cart-line{ display: flex; justify-content: space-between; font-size: .88rem; color: var(--ink-dim); margin-bottom: .3rem; }
+  .cart-line.save{ color: #8a2f2f; }
+  .code-row{ display: flex; gap: .4rem; margin: .5rem 0 .6rem; }
+  .code-row input{
+    flex: 1; min-width: 0; padding: .5rem .6rem; font: inherit; font-size: .9rem;
+    border: 1px solid var(--line); border-radius: 3px; background: #fff;
+    text-transform: uppercase; letter-spacing: .06em;
+  }
+  .code-row button{
+    padding: .5rem .9rem; font: inherit; font-size: .88rem; cursor: pointer;
+    border: 1px solid var(--line); border-radius: 3px; background: transparent; color: var(--ink);
+  }
+  .code-row button:hover{ border-color: var(--forest); }
+  .code-msg{ font-size: .82rem; margin: 0 0 .5rem; }
+  .code-msg.ok{ color: var(--forest); } .code-msg.bad{ color: #8a2f2f; }
+  .order-line.save span{ color: #8a2f2f; }
+</style>
 </head>
 <body>
+
+<!-- SALE BAR -->
+<div class="sale-bar" id="saleBar" role="status">
+  <span id="saleBarText"></span>
+  <span class="cd" id="saleCountdown"></span>
+</div>
 
 <!-- NAVIGATION -->
 <nav>
@@ -2254,6 +2314,14 @@
   </div>
   <div class="cart-body" id="cartBody"></div>
   <div class="cart-foot">
+    <div id="codeBox" hidden>
+      <div class="code-row">
+        <input id="codeInput" placeholder="קוד הנחה" autocomplete="off" spellcheck="false" maxlength="24">
+        <button type="button" id="codeApply">החלה</button>
+      </div>
+      <p class="code-msg" id="codeMsg" hidden></p>
+    </div>
+    <div class="cart-line save" id="cartSaveLine" hidden><span id="cartSaveLabel">הנחת סייל</span><span id="cartSaveAmt" dir="ltr"></span></div>
     <div class="cart-total"><span>סה"כ</span><span id="cartTotal">0 &#8362;</span></div>
     <p class="cart-note">משלוח חינם בהזמנה מעל 300 &#8362; · התשלום בקישור מאובטח שנשלח לאחר ההזמנה</p>
     <button class="checkout-btn" id="checkoutBtn">לסיום ההזמנה</button>
@@ -2481,6 +2549,24 @@
   };
   const shippingFor = subtotal =>
     isPickup() ? 0 : (subtotal >= FREE_OVER ? 0 : SHIPPING_FEE);
+
+  /* ═══════════════════════════════════════════════════════
+     ▼▼▼  סייל  ▼▼▼
+     המצב מגיע מהשרת (netlify/functions/sale.json) ואין לו ערך קבוע כאן.
+     כל מה שמוצג כאן הוא תצוגה בלבד — השרת מחשב מחדש את הסכום בתשלום.
+     ═══════════════════════════════════════════════════════ */
+  let SALE = { active: false, percent: 0, codePercent: 0, endsAt: null };
+  let CODE = '', CODE_PCT = 0;
+
+  /** אחוז ההנחה שחל כרגע: קוד תקף גובר על ההנחה הרגילה */
+  const effPct = () => !SALE.active ? 0 : (CODE_PCT > 0 ? CODE_PCT : SALE.percent);
+  /** המחיר בפועל ליחידה. חייב להיות זהה ל-unitPrice שב-_sale.js */
+  const salePrice = p => {
+    const base = p.price || 0;
+    const pct  = effPct();
+    return pct > 0 ? Math.max(0, Math.round(base * (100 - pct) / 100)) : base;
+  };
+  const onSale = p => p.price != null && salePrice(p) < p.price;
   const media = p => IMG[p.id]
     ? `<img src="${IMG[p.id]}" alt="${p.name}" loading="lazy" decoding="async">`
     : `<div class="product-blob" style="background:linear-gradient(140deg, ${p.hex} 0%, ${shade(p.hex,-26)} 100%)"></div>`;
@@ -2509,7 +2595,9 @@
   };
   const priceTag = p => p.price == null
     ? '<span class="product-price ask">לפרטים</span>'
-    : `<span class="product-price">${money(p.price)}</span>`;
+    : onSale(p)
+      ? `<span><span class="price-was">${money(p.price)}</span><span class="product-price now">${money(salePrice(p))}</span></span>`
+      : `<span class="product-price">${money(p.price)}</span>`;
   const cardBtn = p => soldOut(p)
     ? '<button class="add-btn" disabled>אזל</button>'
     : p.price == null
@@ -2518,7 +2606,7 @@
 
   const card = p => `
       <article class="product-card${p.cat === 'onepiece' ? ' one-off' : ''}${soldOut(p) ? ' sold' : ''}" data-id="${p.id}">
-        <div class="product-img">${media(p)}${p.cat === 'onepiece' ? '<span class="one-badge">פריט יחיד</span>' : ''}${soldOut(p) ? '<span class="sold-veil">אזל</span>' : ''}</div>
+        <div class="product-img">${media(p)}${onSale(p) && !soldOut(p) ? `<span class="sale-flag">${effPct()}%-</span>` : ''}${p.cat === 'onepiece' ? '<span class="one-badge">פריט יחיד</span>' : ''}${soldOut(p) ? '<span class="sold-veil">אזל</span>' : ''}</div>
         <div class="product-info">
           <p class="product-tag">${label(p)}</p>
           <h3 class="product-name">${p.name}</h3>
@@ -2595,19 +2683,32 @@
           </div>
           <button class="cart-remove" data-rm="${idx}">הסרה</button>
         </div>
-        <div class="cart-item-price">${money(p.price * it.qty)}</div>
+        <div class="cart-item-price">${money(salePrice(p) * it.qty)}</div>
       </div>`;
     }).join('');
 
-    const sub  = cart.reduce((s, i) => s + (PRODUCTS.find(x => x.id === i.id).price || 0) * i.qty, 0);
+    const sub  = cart.reduce((s, i) => s + salePrice(PRODUCTS.find(x => x.id === i.id)) * i.qty, 0);
+    const list = cart.reduce((s, i) => s + (PRODUCTS.find(x => x.id === i.id).price || 0) * i.qty, 0);
     const ship = shippingFor(sub);
     $('#cartTotal').textContent = money(sub + ship);
+    renderSaveLine(list - sub);
     const note = $('.cart-note');
     if (note) {
       note.innerHTML = ship === 0
         ? 'כולל משלוח חינם &#127775; · או איסוף עצמי · התשלום בקישור מאובטח'
         : `משלוח ${money(SHIPPING_FEE)} · חינם מעל ${money(FREE_OVER)} · או איסוף עצמי`;
     }
+  }
+
+  /** שורת "חסכת" ותיבת הקוד — מוצגות רק כשיש סייל פעיל */
+  function renderSaveLine(saved) {
+    const line = $('#cartSaveLine'), box = $('#codeBox');
+    if (box) box.hidden = !SALE.active;
+    if (!line) return;
+    if (!SALE.active || saved <= 0) { line.hidden = true; return; }
+    line.hidden = false;
+    $('#cartSaveLabel').textContent = CODE ? `הנחת קוד ${CODE} · ${effPct()}%` : `הנחת סייל ${effPct()}%`;
+    $('#cartSaveAmt').textContent = '−' + money(saved);
   }
 
   function openCart() { $('#overlay').classList.add('open'); $('#cartDrawer').classList.add('open'); }
@@ -2796,12 +2897,15 @@
   function cartLines() {
     return cart.map(it => {
       const p = PRODUCTS.find(x => x.id === it.id);
-      return { name: p.name, qty: it.qty, price: p.price || 0,
-               sum: (p.price || 0) * it.qty };
+      return { name: p.name, qty: it.qty, price: salePrice(p),
+               list: p.price || 0, sum: salePrice(p) * it.qty };
     });
   }
   function cartSubtotal() {
     return cartLines().reduce((s, l) => s + l.sum, 0);
+  }
+  function cartListSubtotal() {
+    return cartLines().reduce((s, l) => s + l.list * l.qty, 0);
   }
   function cartTotal() {
     const sub = cartSubtotal();
@@ -2812,7 +2916,9 @@
     const ship = shippingFor(sub);
     const lines = cartLines()
       .map(l => `• ${l.name} × ${l.qty} — ${money(l.sum)}`).join('\n');
+    const saved = cartListSubtotal() - sub;
     return lines
+      + (saved > 0 ? `\nהנחת סייל ${effPct()}%${CODE ? ' (קוד ' + CODE + ')' : ''}: −${money(saved)}` : '')
       + `\n${isPickup() ? 'איסוף עצמי מ' + $('#pickupPoint').value : 'משלוח: ' + (ship === 0 ? 'חינם' : money(ship))}`
       + `\nלתשלום: ${money(sub + ship)}`;
   }
@@ -2828,6 +2934,9 @@
     const total = sub + ship;
     $('#orderItems').innerHTML =
       lines.map(l => `<div class="order-line"><span>${l.name} × ${l.qty}</span><span>${money(l.sum)}</span></div>`).join('')
+      + (cartListSubtotal() - sub > 0
+          ? `<div class="order-line save"><span>הנחת סייל ${effPct()}%${CODE ? ' · ' + CODE : ''}</span><span dir="ltr">−${money(cartListSubtotal() - sub)}</span></div>`
+          : '')
       + `<div class="order-line"><span>${isPickup() ? 'איסוף עצמי' : 'משלוח'}</span><span>${ship === 0 ? 'חינם 🤍' : money(ship)}</span></div>`
       + `<div class="order-total"><span>לתשלום</span><span>${money(total)}</span></div>`
       + (isPickup()
@@ -2911,7 +3020,8 @@
               delivery: isPickup() ? 'pickup' : 'ship',
               pickupPoint: isPickup() ? $('#pickupPoint').value : '',
               firstName: nameParts[0] || '', lastName: nameParts.slice(1).join(' '),
-              email: data.email, phone: data.phone, city: data.city, address: data.address
+              email: data.email, phone: data.phone, city: data.city, address: data.address,
+              code: CODE
             })
           })
             .then(r => r.json().then(j => Object.assign(j, { _status: r.status })))
@@ -2946,6 +3056,138 @@
         .catch(() => { $('#orderErr').style.display = 'block'; })
         .finally(() => { btn.disabled = false; btn.textContent = 'למעבר לתשלום מאובטח'; });
     });
+  })();
+
+  /* ═══ סייל: טעינת המצב מהשרת, ספירה לאחור, והחלת קוד ═══ */
+  (function () {
+    const bar = $('#saleBar'), txt = $('#saleBarText'), cd = $('#saleCountdown');
+    let timer = null;
+
+    function tick() {
+      if (!cd || !SALE.endsAt) return;
+      const left = new Date(SALE.endsAt).getTime() - Date.now();
+      if (left <= 0) {                       // נגמר בזמן שהדף פתוח
+        clearInterval(timer);
+        SALE = { active: false, percent: 0, codePercent: 0, endsAt: null };
+        CODE = ''; CODE_PCT = 0;
+        document.documentElement.classList.remove('sale-on');
+        renderGrid(); renderCart();
+        return;
+      }
+      const d = Math.floor(left / 86400000);
+      const h = Math.floor(left / 3600000) % 24;
+      const m = Math.floor(left / 60000) % 60;
+      const sec = Math.floor(left / 1000) % 60;
+      cd.textContent = d > 0 ? `נותרו ${d} ימים ו-${h} שעות`
+                     : h > 0 ? `נותרו ${h}:${String(m).padStart(2,'0')} שעות`
+                             : `נותרו ${m}:${String(sec).padStart(2,'0')} דקות`;
+    }
+
+    function paintBar() {
+      if (!bar || !txt) return;
+      txt.innerHTML = `<b>סייל ${SALE.percent}% על כל האתר</b>`;
+      document.documentElement.classList.remove('sale-soon');
+      document.documentElement.classList.add('sale-on');
+      if (SALE.endsAt) { tick(); timer = setInterval(tick, 1000); }
+    }
+
+    /* ── באנר מקדים: הסייל עוד לא התחיל ── */
+    /* התאריכים מוצגים תמיד בשעון ישראל, לא בשעון המכשיר של המבקרת */
+    const TZ = 'Asia/Jerusalem';
+    const ymd = d => d.toLocaleDateString('en-CA', { timeZone: TZ });   // YYYY-MM-DD
+    const dayMonth = iso =>
+      new Date(iso).toLocaleDateString('he-IL', { timeZone: TZ, day: 'numeric', month: 'numeric' });
+
+    /** הפרש בימי לוח, לא במנות של 24 שעות — "מחרתיים" ולא "מחר" */
+    function daysApart(from, to) {
+      const a = ymd(from).split('-').map(Number), b = ymd(to).split('-').map(Number);
+      const ua = Date.UTC(a[0], a[1] - 1, a[2]), ub = Date.UTC(b[0], b[1] - 1, b[2]);
+      return Math.round((ub - ua) / 86400000);
+    }
+    function untilText(startsAt) {
+      const now = new Date(), start = new Date(startsAt);
+      const ms = start.getTime() - now.getTime();
+      const h  = Math.floor(ms / 3600000);
+      const m  = Math.floor(ms / 60000) % 60;
+      if (h < 1)  return `מתחיל בעוד ${Math.max(1, m)} דקות`;
+      if (h < 6)  return `מתחיל בעוד ${h === 1 ? 'שעה' : h === 2 ? 'שעתיים' : h + ' שעות'}`;
+      const d = daysApart(now, start);
+      if (d <= 0) return 'מתחיל היום';
+      if (d === 1) return 'מתחיל מחר';
+      if (d === 2) return 'מתחיל מחרתיים';
+      return `מתחיל בעוד ${d} ימים`;
+    }
+    function paintSoon(startsAt, pct) {
+      if (!bar || !txt) return;
+      document.documentElement.classList.add('sale-soon');
+      txt.innerHTML = `<b>בקרוב · ${pct}% על כל האתר</b>` +
+                      `<span class="dot"> — ${dayMonth(startsAt)}</span>`;
+      const run = () => {
+        const left = new Date(startsAt).getTime() - Date.now();
+        if (left <= 0) { clearInterval(timer); location.reload(); return; }
+
+        cd.textContent = untilText(startsAt);
+      };
+      run(); timer = setInterval(run, 30000);
+    }
+
+    fetch('/.netlify/functions/sale')
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (!d) return;
+        if (!d.active) {
+          // הסייל עוד לא התחיל — באנר מקדים בלבד, המחירים נשארים מלאים
+          if (d.pending && d.startsAt && d.soonPercent > 0) paintSoon(d.startsAt, d.soonPercent);
+          return;
+        }
+        if (!(d.percent > 0 || d.codePercent > 0)) return;
+        SALE = { active: true, percent: d.percent || 0,
+                 codePercent: d.codePercent || d.percent || 0, endsAt: d.endsAt || null };
+        paintBar();
+        renderGrid(); renderCart();
+      })
+      .catch(() => { /* אין סייל — האתר עובד במחירים הרגילים */ });
+
+    /* החלת קוד הנחה */
+    function applyCode() {
+      const inp = $('#codeInput'), msg = $('#codeMsg'), btn = $('#codeApply');
+      if (!inp) return;
+      const raw = (inp.value || '').trim();
+      const show = (t, cls) => { msg.textContent = t; msg.className = 'code-msg ' + cls; msg.hidden = false; };
+      if (!raw) { CODE = ''; CODE_PCT = 0; msg.hidden = true; renderGrid(); renderCart(); return; }
+      btn.disabled = true;
+      fetch('/.netlify/functions/sale', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: raw })
+      })
+        .then(r => r.json())
+        .then(d => {
+          if (d && d.valid) {
+            CODE = raw.toUpperCase(); CODE_PCT = d.percent;
+            inp.value = CODE;
+            show(`הקוד הוחל — ${d.percent}% הנחה 🤍`, 'ok');
+          } else {
+            CODE = ''; CODE_PCT = 0;
+            show('הקוד לא תקף. ההנחה הרגילה של הסייל עדיין בתוקף.', 'bad');
+          }
+          renderGrid(); renderCart();
+        })
+        .catch(() => show('לא הצלחנו לבדוק את הקוד כרגע.', 'bad'))
+        .finally(() => { btn.disabled = false; });
+    }
+    document.addEventListener('click', e => { if (e.target.id === 'codeApply') applyCode(); });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && e.target.id === 'codeInput') { e.preventDefault(); applyCode(); }
+    });
+
+    /* קוד מקישור: atiya.online/?code=YISKA20 — המשפיעניות יכולות לשתף לינק ישיר */
+    try {
+      const q = new URLSearchParams(location.search).get('code');
+      if (q) setTimeout(function () {
+        const inp = $('#codeInput');
+        if (inp && SALE.active) { inp.value = q.trim().toUpperCase(); applyCode(); }
+      }, 1200);
+    } catch (e) {}
   })();
 
   /* ── כפתור וואטסאפ צף ── */
