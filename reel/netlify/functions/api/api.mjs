@@ -11,7 +11,7 @@
  * הרשאות: לבעלים יש סיסמה אחת (REEL_ADMIN_KEY). מי שמקבל קישור שיתוף רואה
  * רק את התיקייה/הפלייליסט/השיר שהקישור מצביע עליו, והשרת בודק את זה בכל בקשה.
  */
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes, timingSafeEqual, scryptSync, createHash } from 'node:crypto';
 import { store } from './store.mjs';
 
 export const config = { path: '/api/*' };
@@ -30,6 +30,28 @@ const fail = (status, error) => json({ error }, status);
 
 const newId = () => randomBytes(9).toString('hex');
 const newToken = () => randomBytes(18).toString('base64url');
+/* ---------- סיסמאות לקישורי שיתוף ----------
+ * נשמר רק גיבוב (scrypt) של הסיסמה. מי שמזין סיסמה נכונה מקבל "מפתח גישה"
+ * שנגזר מהגיבוב ומהקישור, והוא נשלח עם כל בקשה. שינוי או הסרה של הסיסמה
+ * מבטלים מיד את כל המפתחות הישנים.
+ */
+const hashPass = (pw) => {
+  const salt = randomBytes(16).toString('hex');
+  return `${salt}:${scryptSync(String(pw), salt, 32).toString('hex')}`;
+};
+const checkPass = (pw, stored) => {
+  const [salt, hash] = String(stored || '').split(':');
+  if (!salt || !hash) return false;
+  const a = scryptSync(String(pw), salt, 32), b = Buffer.from(hash, 'hex');
+  return a.length === b.length && timingSafeEqual(a, b);
+};
+const accessKey = (share) => createHash('sha256').update(`${share.passHash}|${share.token}`).digest('base64url').slice(0, 32);
+const safeEq = (x, y) => { const a = Buffer.from(String(x)), b = Buffer.from(String(y)); return a.length === b.length && timingSafeEqual(a, b); };
+/** האם הבקשה רשאית להיכנס לקישור הזה */
+const shareOpen = (req, share) => !share.passHash || isOwner(req) || safeEq(req.headers.get('x-share-key') || '', accessKey(share));
+/** מה שהבעלים רואה: בלי הגיבוב, רק האם יש סיסמה */
+const ownerView = (lib) => ({ ...lib, shares: lib.shares.map(({ passHash, ...s }) => ({ ...s, hasPassword: !!passHash })) });
+
 const emptyLib = () => ({ v: 1, folders: [], tracks: [], playlists: [], shares: [] });
 
 function isOwner(req) {
@@ -170,18 +192,23 @@ const OPS = {
     lib.shares = lib.shares.filter((s) => !(s.kind === 'playlist' && s.targetId === id));
     return true;
   },
-  createShare(lib, { kind, targetId, allowDownload }) {
+  createShare(lib, { kind, targetId, allowDownload, password }) {
     if (!['folder', 'playlist', 'track'].includes(kind)) throw httpErr(400, 'סוג שיתוף לא מוכר');
     const list = kind === 'folder' ? lib.folders : kind === 'playlist' ? lib.playlists : lib.tracks;
     if (!list.some((x) => x.id === targetId)) throw httpErr(404, 'אין מה לשתף');
     const s = { token: newToken(), kind, targetId, allowDownload: !!allowDownload, created: Date.now() };
+    if (password && String(password).trim()) s.passHash = hashPass(String(password).trim().slice(0, 100));
     lib.shares.push(s);
     return s;
   },
-  updateShare(lib, { token, allowDownload }) {
+  updateShare(lib, { token, allowDownload, password }) {
     const s = lib.shares.find((x) => x.token === token);
     if (!s) throw httpErr(404, 'אין קישור כזה');
     if (allowDownload !== undefined) s.allowDownload = !!allowDownload;
+    if (password !== undefined) {
+      const pw = String(password ?? '').trim().slice(0, 100);
+      if (pw) s.passHash = hashPass(pw); else delete s.passHash; // ריק = הסרת הסיסמה
+    }
     return s;
   },
   deleteShare(lib, { token }) {
@@ -209,7 +236,7 @@ export default async function handler(req) {
     if (route === 'library' && req.method === 'GET') {
       if (!isOwner(req)) return fail(401, 'נדרשת סיסמה');
       const { lib } = await readLib();
-      return json(lib);
+      return json(ownerView(lib));
     }
 
     if (route === 'op' && req.method === 'POST') {
@@ -224,7 +251,11 @@ export default async function handler(req) {
           Array.from({ length: result.chunks }, (_, i) => s.delete(`audio/${result.id}/${i}`).catch(() => {})),
         );
       }
-      return json({ result, lib });
+      // הגיבוב של הסיסמה לא יוצא מהשרת
+      const out = result && typeof result === 'object' && 'passHash' in result
+        ? (({ passHash, ...r }) => ({ ...r, hasPassword: true }))(result)
+        : result && typeof result === 'object' && body.op.endsWith('Share') ? { ...result, hasPassword: false } : result;
+      return json({ result: out, lib: ownerView(lib) });
     }
 
     if (route === 'upload' && req.method === 'PUT') {
@@ -248,6 +279,7 @@ export default async function handler(req) {
         const { lib } = await readLib();
         const share = lib.shares.find((x) => x.token === tok);
         if (!share || !shareTracks(lib, share).some((t) => t.id === a)) return fail(403, 'אין הרשאה');
+        if (!shareOpen(req, share)) return fail(401, 'נדרשת סיסמה');
       }
       const s = await store();
       const data = await s.get(`audio/${a}/${n}`, { type: 'arrayBuffer' });
@@ -261,6 +293,21 @@ export default async function handler(req) {
       });
     }
 
+    // הזנת סיסמה לקישור: מחזיר מפתח גישה
+    if (route === 'share' && b === 'unlock' && req.method === 'POST') {
+      if (!TOKEN_RE.test(a || '')) return fail(404, 'הקישור לא קיים');
+      const { lib } = await readLib();
+      const share = lib.shares.find((x) => x.token === a);
+      if (!share) return fail(404, 'הקישור לא קיים או שבוטל');
+      if (!share.passHash) return json({ key: '' });
+      const { password } = await req.json().catch(() => ({}));
+      if (!password || !checkPass(String(password).trim(), share.passHash)) {
+        await new Promise((r) => setTimeout(r, 600)); // מאט ניחושים
+        return fail(401, 'הסיסמה לא נכונה');
+      }
+      return json({ key: accessKey(share) });
+    }
+
     if (route === 'share' && req.method === 'GET') {
       if (!TOKEN_RE.test(a || '')) return fail(404, 'הקישור לא קיים');
       const { lib } = await readLib();
@@ -268,6 +315,7 @@ export default async function handler(req) {
       if (!share) return fail(404, 'הקישור לא קיים או שבוטל');
       const name = shareName(lib, share);
       if (name === null) return fail(404, 'הקישור לא קיים או שבוטל');
+      if (!shareOpen(req, share)) return json({ kind: share.kind, name, needPassword: true }, 401);
       return json({
         kind: share.kind,
         name,

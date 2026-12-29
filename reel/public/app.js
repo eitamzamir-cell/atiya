@@ -129,6 +129,7 @@ function menu(items, head = '') {
 async function api(path, { method = 'GET', body, raw } = {}) {
   const headers = {};
   if (S.key) headers['x-reel-key'] = S.key;
+  if (S.share?.access) headers['x-share-key'] = S.share.access;
   if (body !== undefined && !raw) headers['content-type'] = 'application/json';
   const r = await fetch(`/api/${path}`, { method, headers, body: raw ? body : body !== undefined ? JSON.stringify(body) : undefined });
   if (!r.ok) {
@@ -364,7 +365,7 @@ function linksView() {
   return `<div class="section-head"><h2>קישורים פעילים</h2></div><div class="links">${shares.map((s) => `
     <div class="link-row" data-token="${s.token}">
       <div class="art sm" style="${artStyle(s.targetId)}"></div>
-      <div class="meta"><span class="kind">${KIND[s.kind]}${s.allowDownload ? ' · הורדה מותרת' : ''}</span><b>${esc(targetName(s.kind, s.targetId))}</b><code>${esc(shareUrl(s.token))}</code></div>
+      <div class="meta"><span class="kind">${KIND[s.kind]}${s.hasPassword ? ' · 🔒 עם סיסמה' : ''}${s.allowDownload ? ' · הורדה מותרת' : ''}</span><b>${esc(targetName(s.kind, s.targetId))}</b><code>${esc(shareUrl(s.token))}</code></div>
       <div class="acts"><button class="btn sm" data-act="copyLink">${ICON.copy}<span>העתקה</span></button><button class="icon-btn" data-act="linkMenu" aria-label="עוד">${ICON.more}</button></div>
     </div>`).join('')}</div>`;
 }
@@ -396,12 +397,50 @@ function renderShare(view) {
   $('#topActions').innerHTML = '';
   const d = S.share.data;
   if (d.error) { view.innerHTML = emptyState('הקישור לא זמין', d.error, null); return; }
+  if (d.needPassword) return renderShareLock(view, d);
   const kicker = { folder: 'תיקייה ששותפה איתך', playlist: 'פלייליסט ששותף איתך', track: 'שיר ששותף איתך' }[d.kind];
   view.innerHTML = heroBlock({
     id: S.share.token, kicker, name: d.name, list: d.tracks,
     actions: d.allowDownload && d.tracks.length > 1 ? `<button class="btn" data-act="downloadAll">${ICON.down}<span>הורדת הכל</span></button>` : '',
   }) + (d.tracks.length ? trackRows(d.tracks, 'share') : emptyState('אין כאן שירים עדיין', '', null));
   markNow();
+}
+
+/** מסך סיסמה לקישור שיתוף מוגן */
+function renderShareLock(view, d, err = '') {
+  const kicker = { folder: 'תיקייה ששותפה איתך', playlist: 'פלייליסט ששותף איתך', track: 'שיר ששותף איתך' }[d.kind] || '';
+  view.innerHTML = `<div class="login share-lock"><div class="art xl" style="${artStyle(S.share.token)}"></div>
+    <div class="hero-kicker">${kicker}</div><h2>${esc(d.name)}</h2>
+    <p>${ICON.lock} כדי להאזין צריך את הסיסמה שקיבלת יחד עם הקישור.</p>
+    <form id="lockForm"><input type="text" id="sharePw" placeholder="סיסמה" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus>
+    <button class="btn primary">כניסה</button><div class="err">${esc(err)}</div></form></div>`;
+  $('#lockForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $('#lockForm button'); btn.disabled = true;
+    try {
+      const r = await api(`share/${S.share.token}/unlock`, { method: 'POST', body: { password: $('#sharePw').value } });
+      S.share.access = (await r.json()).key;
+      localStorage.setItem(`reel.share.${S.share.token}`, S.share.access);
+      await loadShare();
+      render();
+    } catch (er) { renderShareLock(view, d, er.message); }
+  };
+}
+
+/** טוען את מה שהקישור חושף. 401 עם needPassword = מוגן בסיסמה */
+async function loadShare() {
+  const headers = {};
+  if (S.key) headers['x-reel-key'] = S.key;
+  if (S.share.access) headers['x-share-key'] = S.share.access;
+  try {
+    const r = await fetch(`/api/share/${S.share.token}`, { headers });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok) S.share.data = d;
+    else if (d.needPassword) {
+      if (S.share.access) { localStorage.removeItem(`reel.share.${S.share.token}`); S.share.access = ''; } // הסיסמה הוחלפה
+      S.share.data = { ...d, tracks: [] };
+    } else S.share.data = { error: d.error || `שגיאה ${r.status}`, tracks: [], name: '' };
+  } catch (e) { S.share.data = { error: e.message, tracks: [], name: '' }; }
 }
 
 /* ================= אירועים בתצוגה ================= */
@@ -567,6 +606,8 @@ function playlistMenu(id) {
 function linkMenu(s) {
   menu([
     { icon: 'down', label: s.allowDownload ? 'לחסום הורדה' : 'לאפשר הורדה', run: () => op('updateShare', { token: s.token, allowDownload: !s.allowDownload }) },
+    { icon: 'lock', label: s.hasPassword ? 'שינוי הסיסמה' : 'הוספת סיסמה', run: () => setSharePassword(s) },
+    ...(s.hasPassword ? [{ icon: 'remove', label: 'הסרת הסיסמה', run: () => removeSharePassword(s) }] : []),
     { icon: 'link', label: 'פתיחת הקישור', run: () => window.open(shareUrl(s.token), '_blank') },
     'sep',
     { icon: 'trash', label: 'ביטול הקישור', danger: true, run: async () => {
@@ -643,8 +684,30 @@ function addTracksDialog(pid) {
 
 /* ---------- שיתוף ---------- */
 async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); toast('הקישור הועתק'); }
+  try { await navigator.clipboard.writeText(text); toast(text.includes('\n') ? 'הקישור והסיסמה הועתקו' : 'הקישור הועתק'); }
   catch { await ask('העתיקו את הקישור', { value: text, ok: 'סגירה' }); }
+}
+
+/** הטקסט לשליחה: הקישור, ואם יש — גם הסיסמה */
+const shareMessage = (token, pw) => (pw ? `${shareUrl(token)}\nסיסמה: ${pw}` : shareUrl(token));
+
+async function setSharePassword(s) {
+  if (!s) return;
+  const pw = await ask(s.hasPassword ? 'סיסמה חדשה לקישור' : 'סיסמה לקישור', {
+    placeholder: 'הסיסמה שתיתן לאנשים', ok: 'שמירה',
+    text: s.hasPassword ? 'מי שנכנס עם הסיסמה הקודמת יצטרך להזין את החדשה.' : 'מי שיפתח את הקישור יצטרך להזין אותה לפני שישמע משהו.',
+  });
+  if (!pw) return;
+  await op('updateShare', { token: s.token, password: pw });
+  copyText(shareMessage(s.token, pw));
+}
+
+async function removeSharePassword(s) {
+  if (!s) return;
+  if (await confirmBox('להסיר את הסיסמה?', 'כל מי שיש לו את הקישור יוכל להאזין בלי סיסמה.', 'הסרת הסיסמה')) {
+    await op('updateShare', { token: s.token, password: '' });
+    toast('הסיסמה הוסרה');
+  }
 }
 
 function shareDialog(kind, id) {
@@ -657,9 +720,18 @@ function shareDialog(kind, id) {
         <button class="icon-btn" data-a="copy" title="העתקה">${ICON.copy}</button>
         ${navigator.share ? `<button class="icon-btn" data-a="send" title="שליחה">${ICON.share}</button>` : ''}
         <button class="icon-btn" data-a="revoke" title="ביטול">${ICON.trash}</button></div>
-        <label class="check"><input type="checkbox" data-a="dl" data-token="${s.token}" ${s.allowDownload ? 'checked' : ''}> לאפשר הורדה מהקישור הזה</label>`).join('')}
-      ${links.length ? '' : '<label class="check"><input type="checkbox" id="allowDl"> לאפשר הורדת הקבצים</label>'}
-      <div class="acts"><button class="btn primary" data-a="create">${ICON.link}<span>${links.length ? 'קישור נוסף' : 'יצירת קישור'}</span></button><button class="btn" data-a="close">סגירה</button></div>`;
+        <div class="link-opts" data-token="${s.token}">
+          <label class="check"><input type="checkbox" data-a="dl" data-token="${s.token}" ${s.allowDownload ? 'checked' : ''}> לאפשר הורדה</label>
+          <span class="pw-state">${s.hasPassword ? `${ICON.lock}<span>עם סיסמה</span>` : '<span>בלי סיסמה</span>'}</span>
+          <button class="btn sm" data-a="pw">${s.hasPassword ? 'שינוי סיסמה' : 'הוספת סיסמה'}</button>
+          ${s.hasPassword ? '<button class="btn sm" data-a="nopw">הסרה</button>' : ''}
+        </div>`).join('')}
+      <div class="new-link">
+        <b>${links.length ? 'קישור נוסף' : 'קישור חדש'}</b>
+        <input class="field" id="newPw" type="text" placeholder="סיסמה (לא חובה)" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <label class="check"><input type="checkbox" id="allowDl"> לאפשר הורדת הקבצים</label>
+      </div>
+      <div class="acts"><button class="btn primary" data-a="create">${ICON.link}<span>יצירת קישור</span></button><button class="btn" data-a="close">סגירה</button></div>`;
   };
   modal('', {
     onMount(m, close) {
@@ -674,10 +746,13 @@ function shareDialog(kind, id) {
         if (a === 'send') return navigator.share({ title: name, url: shareUrl(tok) }).catch(() => {});
         if (a === 'revoke') { if (await confirmBox('לבטל את הקישור?', 'מי שקיבל אותו לא יוכל יותר לפתוח אותו.', 'ביטול הקישור')) { await op('deleteShare', { token: tok }); draw(m, close); } return; }
         if (a === 'dl') { await op('updateShare', { token: tok, allowDownload: b.checked }); return; }
+        if (a === 'pw') { await setSharePassword(S.lib.shares.find((x) => x.token === tok)); draw(m, close); return; }
+        if (a === 'nopw') { await removeSharePassword(S.lib.shares.find((x) => x.token === tok)); draw(m, close); return; }
         if (a === 'create') {
-          const s = await op('createShare', { kind, targetId: id, allowDownload: $('#allowDl', m)?.checked || false });
+          const pw = $('#newPw', m).value.trim();
+          const s = await op('createShare', { kind, targetId: id, allowDownload: $('#allowDl', m)?.checked || false, password: pw });
           draw(m, close);
-          copyText(shareUrl(s.token));
+          copyText(shareMessage(s.token, pw));
         }
       });
     },
@@ -1337,9 +1412,8 @@ function markNow() {
 async function boot() {
   const m = location.pathname.match(/^\/s\/([A-Za-z0-9_-]+)/);
   if (m) {
-    S.share = { token: m[1], data: null };
-    try { S.share.data = await (await api(`share/${m[1]}`)).json(); }
-    catch (e) { S.share.data = { error: e.message, tracks: [], name: '' }; }
+    S.share = { token: m[1], data: null, access: localStorage.getItem(`reel.share.${m[1]}`) || '' };
+    await loadShare();
     document.title = S.share.data.name ? `${S.share.data.name} · 808AM` : '808AM';
     return render();
   }

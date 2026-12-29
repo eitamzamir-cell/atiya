@@ -406,3 +406,17 @@ input[type=range] { flex: 1; accent-color: var(--amber); direction: ltr; height:
 
 /* הלוגו */
 .brand span, .login h1 { font-family: var(--logo); letter-spacing: 1px; }
+
+/* ---------- סיסמה לקישורי שיתוף ---------- */
+.link-opts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -2px 0 14px; }
+.link-opts .check { margin: 0 0 0 auto; }
+.pw-state { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--muted); }
+.pw-state svg { width: 14px; height: 14px; color: var(--amber); }
+.new-link { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 4px; }
+.new-link .field { margin: 8px 0 8px; }
+.share-lock .art.xl { margin: 0 auto 18px; }
+.share-lock h2 { font-size: 30px; margin: 4px 0 8px; text-shadow: 0 0 24px rgba(190,215,255,.28); }
+.share-lock p svg { width: 15px; height: 15px; vertical-align: -2px; color: var(--amber); }
+
+/* קישורים בפונט רגיל: Cinzel הופך הכל לאותיות גדולות, והקישור תלוי באותיות קטנות וגדולות */
+.share-link code, .link-row code { font-family: ui-monospace, Menlo, Consolas, monospace; text-transform: none; }
