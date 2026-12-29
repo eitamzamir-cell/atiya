@@ -372,7 +372,7 @@ function linksView() {
 function renderLogin(view, err = '') {
   $('#tabs').hidden = true;
   $('#topMid').innerHTML = ''; $('#topActions').innerHTML = '';
-  view.innerHTML = `<div class="login"><div class="reel-big">${ICON.reel}</div><h1>סליל</h1><p>הספרייה הפרטית שלך. מאטים, מאיצים, משנים טון — ומשתפים רק את מה שבוחרים.</p>
+  view.innerHTML = `<div class="login"><div class="reel-big">${ICON.reel}</div><h1 dir="ltr">808AM</h1><p>הספרייה הפרטית שלך. מאטים, מאיצים, משנים טון — ומשתפים רק את מה שבוחרים.</p>
     <form id="loginForm"><input type="password" id="pw" placeholder="סיסמה" autocomplete="current-password" autofocus><button class="btn primary">כניסה</button><div class="err">${esc(err)}</div></form></div>`;
   $('#loginForm').onsubmit = async (e) => {
     e.preventDefault();
@@ -1212,12 +1212,12 @@ const UI = {
     $('#deckTitle').textContent = t.title;
     $('#deckArtist').textContent = t.artist || '';
     $('#deckFrom').textContent = S.queueLabel ? `מתנגן מתוך: ${S.queueLabel}` : '';
-    document.title = `${t.title} · סליל`;
+    document.title = `${t.title} · 808AM`;
     this.peaks = t.peaks || [];
     this.drawWave(0);
     if ('mediaSession' in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({
-        title: t.title, artist: t.artist || '', album: S.queueLabel || 'סליל',
+        title: t.title, artist: t.artist || '', album: S.queueLabel || '808AM',
         artwork: [{ src: '/icon-512.png', sizes: '512x512', type: 'image/png' }],
       });
     }
@@ -1335,7 +1335,7 @@ async function boot() {
     S.share = { token: m[1], data: null };
     try { S.share.data = await (await api(`share/${m[1]}`)).json(); }
     catch (e) { S.share.data = { error: e.message, tracks: [], name: '' }; }
-    document.title = S.share.data.name ? `${S.share.data.name} · סליל` : 'סליל';
+    document.title = S.share.data.name ? `${S.share.data.name} · 808AM` : '808AM';
     return render();
   }
   if (S.key) {
