@@ -817,7 +817,7 @@ class Ruler {
     const cx = w / 2, v = this.visual, ppu = this.ppu;
     const lo = v - cx / ppu - this.minor, hi = v + cx / ppu + this.minor;
     const start = Math.ceil(lo / this.minor);
-    ctx.font = '600 12px "Cinzel", "Frank Ruhl Libre", serif';
+    ctx.font = '600 12px "Cinzel", "Bona Nova", serif';
     ctx.textAlign = 'center';
     for (let k = start; k * this.minor <= hi; k++) {
       const t = +(k * this.minor).toFixed(6);

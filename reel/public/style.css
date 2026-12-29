@@ -14,13 +14,14 @@
   --radius: 14px;
   --mini-h: 68px;
   --safe-b: env(safe-area-inset-bottom, 0px);
-  --mono: 'Cinzel', 'Frank Ruhl Libre', serif;
+  --mono: 'Cinzel', 'Bona Nova', serif;
+  --logo: 'Uncial Antiqua', 'Cinzel', serif;
   color-scheme: dark;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--text); overflow-x: clip; }
 body {
-  font-family: 'Frank Ruhl Libre', 'David', 'Times New Roman', serif;
+  font-family: 'Cinzel', 'Bona Nova', 'Times New Roman', serif; /* לועזית ומספרים ב-Cinzel, עברית ב-Bona Nova */
   font-size: 16.5px; line-height: 1.45;
   min-height: 100dvh;
   -webkit-font-smoothing: antialiased;
@@ -402,3 +403,6 @@ input[type=range] { flex: 1; accent-color: var(--amber); direction: ltr; height:
 .switch input:checked + i::after { box-shadow: var(--glow); }
 .toast { border-color: rgba(120,160,230,.3); box-shadow: 0 10px 30px rgba(0,0,0,.45), 0 0 20px rgba(90,140,230,.2); }
 .scrub-times, .row .dur, .row .num { font-family: var(--mono); }
+
+/* הלוגו */
+.brand span, .login h1 { font-family: var(--logo); letter-spacing: 1px; }

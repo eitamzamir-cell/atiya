@@ -1,5 +1,5 @@
 /* סליל — service worker: האפליקציה נפתחת גם בלי רשת. השמע עצמו נשמר ב-IndexedDB. */
-const CACHE = 'reel-v3';
+const CACHE = 'reel-v4';
 const SHELL = ['/', '/index.html', '/style.css', '/app.js', '/engine.js', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (e) => {
