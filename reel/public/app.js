@@ -17,7 +17,8 @@ const fmtLong = (s) => {
 const plural = (n, one, many) => (n === 1 ? one : `${n} ${many}`);
 const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => b.toString(16).padStart(2, '0')).join('');
 function hue(id) { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
-const artStyle = (id) => { const h = hue(id); const h1 = h % 360; return `--h1:${h1};--h2:${(h1 + 25 + (h >> 9) % 60) % 360}`; };
+// עטיפות בגווני כחול וחום בלבד
+const artStyle = (id) => { const h = hue(id); const h1 = h & 1 ? 205 + (h >> 3) % 32 : 18 + (h >> 3) % 18; return `--h1:${h1};--h2:${214 + (h >> 7) % 16}`; };
 const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 const ICON = {
@@ -816,7 +817,7 @@ class Ruler {
     const cx = w / 2, v = this.visual, ppu = this.ppu;
     const lo = v - cx / ppu - this.minor, hi = v + cx / ppu + this.minor;
     const start = Math.ceil(lo / this.minor);
-    ctx.font = '500 11px "JetBrains Mono", monospace';
+    ctx.font = '600 12px "Cinzel", "Frank Ruhl Libre", serif';
     ctx.textAlign = 'center';
     for (let k = start; k * this.minor <= hi; k++) {
       const t = +(k * this.minor).toFixed(6);
@@ -826,10 +827,11 @@ class Ruler {
       const out = t < this.min - 1e-9 || t > this.max + 1e-9;
       const isDef = Math.abs(t - this.def) < 1e-6;
       const th = isMajor ? 22 : isMid ? 14 : 8;
-      ctx.fillStyle = isDef ? '#f0a04b' : out ? 'rgba(243,236,224,.08)' : isMajor ? 'rgba(243,236,224,.75)' : 'rgba(243,236,224,.3)';
+      ctx.fillStyle = isDef ? '#ecb880' : out ? 'rgba(157,184,220,.08)' : isMajor ? 'rgba(246,243,234,.8)' : 'rgba(157,184,220,.38)';
+      ctx.shadowBlur = isDef ? 10 : 0; ctx.shadowColor = 'rgba(236,184,128,.9)';
       ctx.fillRect(Math.round(x) - (isMajor ? 1 : 0.5), h - 8 - th, isMajor ? 2 : 1, th);
       if (isMajor && !out) {
-        ctx.fillStyle = isDef ? '#f0a04b' : 'rgba(243,236,224,.55)';
+        ctx.fillStyle = isDef ? '#ecb880' : 'rgba(157,184,220,.75)';
         ctx.fillText(this.tick(t), x, h - 36);
       }
     }
@@ -1171,6 +1173,7 @@ const UI = {
     $('#brake').onchange = (e) => { Player.fx.brake = e.target.checked; Player.applyFx(); };
 
     this.bindScrub();
+    document.fonts?.ready.then(() => { this.speedR.draw(); this.pitchR.draw(); });
     this.fx();
     this.transport();
     requestAnimationFrame((t) => this.frame(t));
@@ -1271,7 +1274,9 @@ const UI = {
       const v = peaks[Math.floor((i / n) * peaks.length)] / 100;
       const bh = Math.max(2, v * (h - 6));
       const x = i * (bw + gap);
-      ctx.fillStyle = x / w < p ? '#f0a04b' : 'rgba(243,236,224,.22)';
+      const played = x / w < p;
+      ctx.fillStyle = played ? '#e0a56b' : 'rgba(157,184,220,.25)';
+      ctx.shadowBlur = played ? 9 : 0; ctx.shadowColor = 'rgba(236,184,128,.85)';
       ctx.beginPath();
       ctx.roundRect ? ctx.roundRect(x, (h - bh) / 2, bw, bh, 1.5) : ctx.rect(x, (h - bh) / 2, bw, bh);
       ctx.fill();

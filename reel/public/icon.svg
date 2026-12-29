@@ -1,10 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#1b1a17"/>
-  <circle cx="256" cy="256" r="168" fill="none" stroke="#f0a04b" stroke-width="30"/>
-  <circle cx="256" cy="256" r="38" fill="#f0a04b"/>
-  <g fill="#f0a04b">
-    <circle cx="256" cy="166" r="31"/>
-    <circle cx="334" cy="301" r="31"/>
-    <circle cx="178" cy="301" r="31"/>
+  <defs>
+    <radialGradient id="bg" cx="70%" cy="20%" r="90%"><stop offset="0" stop-color="#1d3d74"/><stop offset="1" stop-color="#08132a"/></radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <g filter="url(#glow)" fill="#e0a56b">
+    <circle cx="256" cy="256" r="168" fill="none" stroke="#e0a56b" stroke-width="30"/>
+    <circle cx="256" cy="256" r="38"/>
+    <circle cx="256" cy="166" r="31"/><circle cx="334" cy="301" r="31"/><circle cx="178" cy="301" r="31"/>
   </g>
+  <g fill="#fff"><circle cx="96" cy="92" r="3"/><circle cx="420" cy="430" r="2.5"/><circle cx="430" cy="110" r="2"/><circle cx="80" cy="410" r="2"/></g>
 </svg>
