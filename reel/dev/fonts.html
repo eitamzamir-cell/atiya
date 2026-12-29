@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>808AM · בחירת פונט</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;700;900&family=David+Libre:wght@400;700&family=Noto+Serif+Hebrew:wght@400;700;900&family=Noto+Rashi+Hebrew:wght@400;700;900&family=Suez+One&family=Bellefair&family=Bona+Nova:wght@400;700&family=Solitreo&family=Karantina:wght@400;700&family=Cinzel:wght@500;700&family=Cormorant+Garamond:wght@500;700&family=IM+Fell+English+SC&family=Uncial+Antiqua&family=Marcellus&display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; background: radial-gradient(90% 50% at 85% -10%, rgba(64,110,190,.3), transparent 60%), #08132a; color: #f6f3ea; font-family: 'Noto Serif Hebrew', serif; padding: 24px 16px 60px; }
+  h1 { font-family: 'Cinzel'; font-weight: 700; letter-spacing: 2px; margin: 0 0 4px; text-shadow: 0 0 22px rgba(190,215,255,.35); }
+  .intro { color: #9db8dc; margin: 0 0 28px; font-size: 16px; }
+  h2 { color: #e0a56b; font-size: 18px; margin: 34px 0 12px; text-shadow: 0 0 14px rgba(212,151,92,.45); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .card { background: rgba(16,35,65,.85); border: 1px solid rgba(120,160,230,.22); border-radius: 18px; padding: 18px; box-shadow: 0 0 24px rgba(60,110,200,.1); }
+  .tag { display: inline-block; font-family: sans-serif; font-size: 12px; font-weight: 700; color: #1a0f06; background: #d4975c; border-radius: 999px; padding: 3px 10px; box-shadow: 0 0 14px rgba(212,151,92,.5); }
+  .name { font-family: sans-serif; font-size: 12px; color: #9db8dc; margin-inline-start: 8px; direction: ltr; display: inline-block; }
+  .big { font-size: 34px; line-height: 1.15; margin: 14px 0 6px; text-shadow: 0 0 24px rgba(190,215,255,.28); }
+  .row { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid rgba(120,160,230,.15); padding: 9px 0; font-size: 18px; }
+  .row small { color: #9db8dc; font-size: 15px; }
+  .p { color: #9db8dc; font-size: 16px; line-height: 1.5; margin: 8px 0 0; }
+  .logo { font-size: 44px; direction: ltr; text-align: center; margin: 10px 0 4px; text-shadow: 0 0 22px rgba(190,215,255,.4); }
+  .nums { direction: ltr; text-align: center; color: #9db8dc; font-size: 20px; letter-spacing: 1px; }
+  .nums b { color: #ecb880; text-shadow: 0 0 12px rgba(236,184,128,.8); font-weight: inherit; }
+</style>
+</head>
+<body>
+<h1 dir="ltr">808AM</h1>
+<p class="intro">בחרו פונט אחד לעברית (א–ט) ואחד לשם ולמספרים (1–5). אפשר לשלב כל עברית עם כל לועזית.</p>
+
+<h2>עברית: כותרות, שמות שירים וטקסט</h2>
+<div class="grid" id="he"></div>
+
+<h2>לועזית: הלוגו 808AM והמספרים בסרגלים</h2>
+<div class="grid" id="en"></div>
+
+<script>
+const he = [
+  ['א', 'Frank Ruhl Libre', 'הנוכחי. אות ספר קלאסית'],
+  ['ב', 'David Libre', 'דוד: רך, ישן, ספרותי'],
+  ['ג', 'Noto Serif Hebrew', 'סריף נקי וחגיגי'],
+  ['ד', 'Noto Rashi Hebrew', 'כתב רש״י: עתיק מאוד'],
+  ['ה', 'Suez One', 'כבד, כמו חקוק באבן'],
+  ['ו', 'Bellefair', 'דק ואלגנטי, כמו כתובת עתיקה'],
+  ['ז', 'Bona Nova', 'דפוס ישן, אצילי'],
+  ['ח', 'Solitreo', 'כתב יד עתיק (סוליטריאו)'],
+  ['ט', 'Karantina', 'צר וגבוה, כמו כרזה ישנה'],
+];
+const en = [
+  ['1', 'Cinzel', 'הנוכחי. כתובת רומית'],
+  ['2', 'Cormorant Garamond', 'דפוס קלאסי עדין'],
+  ['3', 'IM Fell English SC', 'דפוס ישן מהמאה ה-17'],
+  ['4', 'Uncial Antiqua', 'כתב יד של כתבי קודש עתיקים'],
+  ['5', 'Marcellus', 'רומי, נקי ורך'],
+];
+document.getElementById('he').innerHTML = he.map(([k, f, d]) => `
+  <div class="card" style="font-family:'${f}', serif">
+    <span class="tag">${k}</span><span class="name">${f}</span>
+    <div class="big">דמואים לאלבום</div>
+    <div class="row"><span>לילה בשדות</span><small>3:42</small></div>
+    <div class="row"><span>שיר שני · טייפ ישן</span><small>2:17</small></div>
+    <p class="p">הספרייה הפרטית שלך. מאטים, מאיצים, משנים טון — ומשתפים רק את מה שבוחרים.</p>
+    <p class="p" style="font-family:sans-serif;font-size:12px;opacity:.7">${d}</p>
+  </div>`).join('');
+document.getElementById('en').innerHTML = en.map(([k, f, d]) => `
+  <div class="card" style="font-family:'${f}', serif">
+    <span class="tag">${k}</span><span class="name">${f}</span>
+    <div class="logo">808AM</div>
+    <div class="nums">0.75 · <b>1.0</b> · 1.25 · −3 · 3:42</div>
+    <p class="p" style="font-family:sans-serif;font-size:12px;opacity:.7;text-align:center">${d}</p>
+  </div>`).join('');
+</script>
+</body>
+</html>
