@@ -1828,6 +1828,92 @@
   .code-msg{ font-size: .82rem; margin: 0 0 .5rem; }
   .code-msg.ok{ color: var(--forest); } .code-msg.bad{ color: #8a2f2f; }
   .order-line.save span{ color: #8a2f2f; }
+  /* ═══ נראות הסייל — הכול תלוי ב-html.sale-on, ונעלם לבד כשהסייל נגמר ═══ */
+  :root{ --sale: #8a2f2f; --sale-dk: #6f2323; }
+  html.sale-on { --sale-h: 52px; }
+  html.sale-on .sale-bar{ background: var(--sale); color: #fbf3e4; font-size: 1rem; gap: 1.2rem; }
+  html.sale-on .sale-bar b{ font-family: var(--display); font-size: 1.5rem; font-weight: 400; letter-spacing: .05em; }
+  html.sale-on .sale-bar .cd{ font-size: 1rem; opacity: 1; }
+  html.sale-on .nav-cta{ background: var(--sale); border-color: var(--sale); color: #fbf3e4; }
+  html.sale-on .nav-cta:hover{ background: var(--sale-dk); }
+
+  .sale-hero{ display: none; }
+  html.sale-on .sale-hero{
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    position: absolute; z-index: 3; top: calc(72px + 1.6rem); inset-inline-start: 2.4rem;
+    width: min(23vw, 330px); padding: 1.7rem 1.2rem 1.6rem;
+    background: var(--sale); color: #fbf3e4; border-radius: 3px;
+    box-shadow: 0 14px 34px rgba(58,28,20,.32);
+    animation: liftIn 1s .15s cubic-bezier(.2,.7,.3,1) both;
+  }
+  /* מסגרת פנימית דקה, כמו תווית בד */
+  .sale-hero::before{
+    content: ''; position: absolute; inset: 9px; pointer-events: none;
+    border: 1px solid rgba(251,243,228,.42); border-radius: 2px;
+  }
+  .sale-hero-kick{ font-family: var(--display); font-size: 1.75rem; letter-spacing: .3em; text-indent: .3em; line-height: 1; }
+  .sale-hero-pct{ font-family: var(--display); font-size: clamp(4.6rem, 8.4vw, 7.4rem); line-height: .98; }
+  .sale-hero-all{ font-family: var(--display); font-size: 1.45rem; letter-spacing: .05em; line-height: 1.2; }
+  .sale-clock{ display: flex; gap: .85rem; margin: .9rem 0 1.1rem; }
+  .sale-clock[hidden]{ display: none; }
+  .sale-clock span{ display: flex; flex-direction: column; align-items: center; min-width: 2.1rem; font-size: .84rem; }
+  .sale-clock b{ font-family: var(--display); font-size: 1.6rem; font-weight: 400; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .sale-hero-btn{
+    position: relative; background: #fbf3e4; color: var(--sale-dk);
+    font-weight: 700; font-size: 1.02rem; padding: .65rem 1.6rem; border-radius: 2px; transition: background .2s;
+  }
+  .sale-hero-btn:hover{ background: #fff; }
+
+  html.sale-on .tagline-band{ background: var(--sale); }
+  html.sale-on .tagline-item{ opacity: 1; }
+  html.sale-on .tagline-scroll{ animation-duration: 44s; }  /* הפס ארוך פי שניים בסייל */
+  .sale-head{ display: none; }
+  html.sale-on .sale-head{
+    display: block; font-family: var(--display); font-size: clamp(1.5rem, 3.4vw, 2.3rem);
+    line-height: 1.2; color: var(--sale); margin-top: .5rem;
+  }
+
+  html.sale-on .sale-flag{
+    top: .7rem; inset-inline-start: auto; inset-inline-end: .7rem;
+    width: 4.3rem; height: 4.3rem; border-radius: 50%; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--display); font-size: 1.6rem; letter-spacing: 0; line-height: 1;
+    background: var(--sale); color: #fbf3e4;
+    box-shadow: inset 0 0 0 3px var(--sale), inset 0 0 0 4px rgba(251,243,228,.5), 0 4px 12px rgba(58,28,20,.28);
+  }
+  html.sale-on .product-footer .price-was{ display: block; margin: 0; font-size: 1rem; line-height: 1.2; }
+  html.sale-on .product-price.now{ font-size: 1.75rem; line-height: 1.1; color: var(--sale); white-space: nowrap; }
+  html.sale-on .add-btn:not(:disabled){ background: var(--sale); border-color: var(--sale); color: #fbf3e4; }
+  html.sale-on .add-btn:not(:disabled):hover{ background: var(--sale-dk); border-color: var(--sale-dk); }
+  .pm-price .price-was, .pm-price .product-price{ display: inline-block; }
+  .pm-price .price-was{ font-size: 1.2rem; margin-inline-end: .6rem; }
+  html.sale-on .pm-add:not(:disabled){ background: var(--sale); }
+  .pm-price .pm-off{
+    display: inline-block; margin-inline-start: .7rem; vertical-align: middle;
+    background: var(--sale); color: #fbf3e4; font-family: var(--text); font-size: .92rem;
+    padding: .2rem .6rem; border-radius: 2px;
+  }
+  .cart-line.save{ font-size: 1.05rem; font-weight: 700; }
+
+  @media(max-width:1000px){
+    /* במסך צר הפאנל יושב כפס מלא מתחת לתמונה, כדי לא לכסות פנים */
+    html.sale-on .hero-photo{ margin-bottom: 0; }
+    html.sale-on .sale-hero{
+      position: relative; top: auto; inset-inline-start: auto;
+      width: 100vw; max-width: 100vw; border-radius: 0; box-shadow: none;
+      padding: 1.6rem 1.2rem 1.7rem; margin-bottom: 2.4rem;
+    }
+    .sale-hero-pct{ font-size: 6.4rem; }
+  }
+  @media(max-width:620px){
+    html.sale-on { --sale-h: 62px; }
+    html.sale-on .sale-bar{ gap: .1rem; font-size: .9rem; }
+    html.sale-on .sale-bar b{ font-size: 1.35rem; line-height: 1.1; }
+    html.sale-on .sale-bar .cd{ font-size: .88rem; }
+    html.sale-on .sale-flag{ width: 3.3rem; height: 3.3rem; font-size: 1.2rem; top: .5rem; inset-inline-end: .5rem; }
+    html.sale-on .product-price.now{ font-size: 1.45rem; }
+    html.sale-on .product-footer .price-was{ font-size: .9rem; }
+  }
 </style>
 </head>
 <body>
@@ -1860,6 +1946,13 @@
 <!-- HERO -->
 <section class="hero">
   <figure class="hero-photo"><img src="/img/84727a7e7c.jpg" alt="עטיה — הקולקציה" width="1500" height="1000" fetchpriority="high" decoding="async"></figure>
+  <div class="sale-hero" id="saleHero">
+    <span class="sale-hero-kick">סייל</span>
+    <span class="sale-hero-pct" id="saleHeroPct" dir="ltr"></span>
+    <span class="sale-hero-all">על כל האתר</span>
+    <div class="sale-clock" id="saleClock" aria-hidden="true" hidden></div>
+    <a href="#collection" class="sale-hero-btn">לקנייה בסייל</a>
+  </div>
   <img class="hero-mark" src="/img/68824ee358.png" alt="עטיה" width="265" height="420" fetchpriority="high" decoding="async">
   <h1 class="hero-line">ברוכה הבאה לעטיה</h1>
   <p class="hero-kicker">מפות וינטג׳ <span class="tilde">~</span> מטפחות</p>
@@ -1913,6 +2006,7 @@
       <div>
         <span class="section-label">הקולקציה</span>
         <h2 class="section-title">בחרי את שלך</h2>
+        <p class="sale-head" id="saleHead"></p>
       </div>
     </div>
 
@@ -2717,6 +2811,13 @@
   /* ── עמוד מוצר ── */
   let current = null, selColor = null, selSize = null;
 
+  /** מחיר בחלון המוצר — כולל הסייל, זהה למחיר שבכרטיס ובסל */
+  function paintPmPrice(p) {
+    $('#pmPrice').innerHTML = p.price == null ? 'לפרטים'
+      : onSale(p) ? priceTag(p) + `<span class="pm-off">${effPct()}% הנחה</span>`
+      : money(p.price);
+  }
+
   function openProduct(id) {
     const p = PRODUCTS.find(x => x.id === id);
     if (!p) return;
@@ -2732,7 +2833,7 @@
       : '';
     $('#pmTag').textContent = p.cat === 'onepiece' ? p.kind + ' · פריט יחיד' : p.tag;
     $('#pmName').textContent = p.name;
-    $('#pmPrice').textContent = p.price == null ? 'לפרטים' : money(p.price);
+    paintPmPrice(p);
     $('#pmDesc').textContent = p.cat === 'onepiece'
       ? 'פריט וינטג׳ יחיד — קיים אחד בלבד במלאי. לפרטים נוספים על הבד והמצב, מוזמנת לכתוב לנו.'
       : p.long;
@@ -3061,6 +3162,7 @@
   /* ═══ סייל: טעינת המצב מהשרת, ספירה לאחור, והחלת קוד ═══ */
   (function () {
     const bar = $('#saleBar'), txt = $('#saleBarText'), cd = $('#saleCountdown');
+    const clock = $('#saleClock'), band = $('.tagline-scroll'), bandHTML = band ? band.innerHTML : '';
     let timer = null;
 
     function tick() {
@@ -3071,13 +3173,20 @@
         SALE = { active: false, percent: 0, codePercent: 0, endsAt: null };
         CODE = ''; CODE_PCT = 0;
         document.documentElement.classList.remove('sale-on');
+        if (band) band.innerHTML = bandHTML;
         renderGrid(); renderCart();
+        if (current) paintPmPrice(current);
         return;
       }
       const d = Math.floor(left / 86400000);
       const h = Math.floor(left / 3600000) % 24;
       const m = Math.floor(left / 60000) % 60;
       const sec = Math.floor(left / 1000) % 60;
+      if (clock) {
+        clock.hidden = false;
+        clock.innerHTML = [[d, 'ימים'], [h, 'שעות'], [m, 'דקות'], [sec, 'שניות']]
+          .map(([n, l]) => `<span><b>${String(n).padStart(2, '0')}</b>${l}</span>`).join('');
+      }
       cd.textContent = d > 0 ? `נותרו ${d} ימים ו-${h} שעות`
                      : h > 0 ? `נותרו ${h}:${String(m).padStart(2,'0')} שעות`
                              : `נותרו ${m}:${String(sec).padStart(2,'0')} דקות`;
@@ -3086,6 +3195,12 @@
     function paintBar() {
       if (!bar || !txt) return;
       txt.innerHTML = `<b>סייל ${SALE.percent}% על כל האתר</b>`;
+      $('#saleHeroPct').textContent = SALE.percent + '%';
+      $('#saleHead').textContent = `סייל ${SALE.percent}% על כל הקולקציה`;
+      if (band) {                            // פס הטקסט הנע: הסייל בין המשפטים הקבועים
+        const msg = `<span class="tagline-item">סייל ${SALE.percent}% על כל האתר</span>`;
+        band.innerHTML = bandHTML.replace(/<span class="tagline-item tagline-dot">[^<]*<\/span>/g, dot => dot + msg + dot);
+      }
       document.documentElement.classList.remove('sale-soon');
       document.documentElement.classList.add('sale-on');
       if (SALE.endsAt) { tick(); timer = setInterval(tick, 1000); }
@@ -3145,6 +3260,7 @@
                  codePercent: d.codePercent || d.percent || 0, endsAt: d.endsAt || null };
         paintBar();
         renderGrid(); renderCart();
+        if (current) paintPmPrice(current);
       })
       .catch(() => { /* אין סייל — האתר עובד במחירים הרגילים */ });
 
